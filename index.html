@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Student progress</title>
+<style>
+:root{color-scheme:light;--ink:#122a33;--sub:#5a7079;--line:#dbe7e2;--paper:#f2f7f5;--green:#16624f;--red:#a63d2a;--amber:#8a5a17}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%}
+.wrap{width:min(100% - 24px,760px);margin:auto}
+header{background:radial-gradient(ellipse at 92% 8%,#1d5a4b 0%,#0d2f28 64%);color:#fff;padding:20px 0 22px}
+header h1{margin:0;font-size:1.5rem;letter-spacing:-.02em}
+header p{margin:4px 0 0;color:#cfe6de;font-size:.85rem}
+.bar{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:14px;flex-wrap:wrap}
+button{font:inherit;border:0;border-radius:11px;padding:11px 15px;background:#14584a;color:#fff;font-weight:700;min-height:46px}
+button.ghost{background:#ffffff22;color:#fff;border:1px solid #ffffff44}
+main{padding:16px 0 40px}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px;margin:0 0 14px;box-shadow:0 8px 20px #123a2f0a}
+.who{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.who h2{margin:0;font-size:1.18rem;letter-spacing:-.01em}
+.who .tag{font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--green);background:#e9f6f0;border:1px solid #c8e3d7;border-radius:999px;padding:3px 9px}
+.seen{color:var(--sub);font-size:.8rem}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0 6px}
+.metric{border:1px solid var(--line);border-radius:12px;padding:9px 8px;background:#f7fbf9;text-align:center}
+.metric b{display:block;font-size:1.16rem;line-height:1.15}
+.metric span{font-size:.68rem;color:var(--sub);text-transform:uppercase;letter-spacing:.06em}
+h3{font-size:.76rem;text-transform:uppercase;letter-spacing:.08em;color:var(--sub);margin:16px 0 6px}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+td{padding:5px 0;border-top:1px solid #eef4f1;vertical-align:top}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;width:74px}
+.cbar{height:7px;border-radius:4px;background:#eef4f1;overflow:hidden;margin-top:4px}
+.cbar i{display:block;height:100%;background:#1d8f70}
+.att{list-style:none;margin:6px 0 0;padding:0;font-size:.86rem}
+.att li{border-top:1px solid #eef4f1;padding:6px 0;display:flex;gap:8px;align-items:baseline}
+.att .mk{font-weight:800;width:1.1em;flex:0 0 auto}
+.att .mk.y{color:var(--green)}
+.att .mk.n{color:var(--red)}
+.att .ans{flex:1 1 auto;overflow-wrap:anywhere}
+.att .t{color:var(--sub);font-size:.74rem;white-space:nowrap}
+details{margin-top:10px}
+summary{cursor:pointer;font-size:.86rem;color:var(--green);font-weight:650;padding:6px 0}
+.old{border-top:1px dashed var(--line);padding-top:10px;margin-top:10px}
+.old:first-of-type{border-top:0}
+.empty{color:var(--sub);text-align:center;padding:26px 12px;font-size:.92rem}
+.login{max-width:420px;margin:12vh auto 0;background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px}
+.login h2{margin:0 0 4px;font-size:1.1rem}
+.login p{margin:0 0 14px;color:var(--sub);font-size:.88rem}
+input[type=password],input[type=text]{width:100%;font:inherit;padding:12px;border:1px solid #c9d9d3;border-radius:11px;background:#fbfdfc;min-height:46px}
+.login button{width:100%;margin-top:10px}
+.err{color:var(--red);font-size:.86rem;margin-top:10px;min-height:1.2em}
+.foot{color:var(--sub);font-size:.78rem;text-align:center;margin-top:6px}
+@media(max-width:430px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>Student progress</h1>
+  <p>Every practice session, newest first.</p>
+  <div class="bar" id="bar" hidden>
+    <span id="status" class="seen"></span>
+    <span><button class="ghost" id="refresh" type="button">Refresh</button>
+    <button class="ghost" id="forget" type="button">Lock</button></span>
+  </div>
+</div></header>
+<main class="wrap" id="app"></main>
+<script>
+(function(){
+  'use strict';
+  // ---- connection to the results store (insert-only key, cannot read rows) ----
+  var DB = { url: 'https://vijewenrtibrupsnowii.supabase.co', key: 'sb_publishable_VDjP4XqiCzcidPuR6kqtEg_IxoTJ9ZK' };
+
+  // ---- students shown on this board. Add a third by adding one line here. ----
+  var STUDENTS = [
+    { code: 'omar',   name: 'Omar',   label: 'Grade 7 · Algebra',  site: 'omar-math' },
+    { code: 'faisal', name: 'Faisal', label: 'Grade 9 · Geometry', site: 'faisal-math' }
+  ];
+
+  var TOKEN_KEY = 'progress-board-token';
+  var app = document.getElementById('app');
+  var bar = document.getElementById('bar');
+  var statusEl = document.getElementById('status');
+
+  function el(tag, cls, txt){ var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+
+  function ago(iso){
+    if (!iso) return '—';
+    var t = new Date(iso).getTime(); if (!isFinite(t)) return '—';
+    var s = Math.round((Date.now() - t) / 1000);
+    if (s < 60) return 'just now';
+    if (s < 3600) return Math.round(s/60) + ' min ago';
+    if (s < 86400) return Math.round(s/3600) + ' h ago';
+    var d = Math.round(s/86400);
+    return d + (d === 1 ? ' day ago' : ' days ago');
+  }
+  function stamp(iso){
+    if (!iso) return '—';
+    var d = new Date(iso); if (!isFinite(d.getTime())) return '—';
+    return d.toLocaleString(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  }
+  function pct(r,w){ var n = r + w; return n ? Math.round(r*100/n) + '%' : '—'; }
+
+  function conceptsOf(row){
+    var c = row.concepts;
+    if (Array.isArray(c)) return c;
+    if (c && typeof c === 'object') return Object.keys(c).map(function(k){ return { name: k, r: c[k].r|0, w: c[k].w|0 }; });
+    return [];
+  }
+
+  function sessionBlock(row, student, open){
+    var box = el('div', 'card');
+    var head = el('div', 'who');
+    var left = el('div');
+    left.appendChild(el('h2', null, student.name));
+    var meta = el('div', 'seen', (student.label || '') + ' · session ' + stamp(row.started_at || row.created_at));
+    left.appendChild(meta);
+    head.appendChild(left);
+    head.appendChild(el('span', 'tag', 'seen ' + ago(row.last_activity)));
+    box.appendChild(head);
+
+    var right = row.total_right|0, wrong = row.total_wrong|0;
+    var attempts = Array.isArray(row.attempts) ? row.attempts : [];
+    var qs = new Set(); attempts.forEach(function(a){ if (a && a[1] != null) qs.add(String(a[1])); });
+    var grid = el('div', 'grid');
+    [[String(qs.size),'answered'],[String(right),'right'],[String(wrong),'wrong'],[pct(right,wrong),'accuracy']].forEach(function(p){
+      var m = el('div','metric'); m.appendChild(el('b', null, p[0])); m.appendChild(el('span', null, p[1])); grid.appendChild(m);
+    });
+    box.appendChild(grid);
+
+    var cs = conceptsOf(row);
+    if (cs.length){
+      box.appendChild(el('h3', null, 'By concept'));
+      var t = el('table');
+      var total = cs.reduce(function(s,c){ return s + (c.r|0) + (c.w|0); }, 0) || 1;
+      cs.forEach(function(c){
+        var tr = el('tr');
+        var name = el('td');
+        name.appendChild(el('div', null, c.name || 'Concept'));
+        var bar = el('div','cbar'); var fill = el('i'); fill.style.width = Math.round(((c.r|0)+(c.w|0))*100/total) + '%'; bar.appendChild(fill); name.appendChild(bar);
+        var num = el('td','n', (c.r|0) + ' ✓ / ' + (c.w|0) + ' ✗');
+        tr.appendChild(name); tr.appendChild(num); t.appendChild(tr);
+      });
+      box.appendChild(t);
+    }
+
+    if (attempts.length){
+      var list = el('ul','att');
+      attempts.slice().reverse().forEach(function(a){
+        var li = el('li');
+        var ok = a[2] === 1 || a[2] === true;
+        li.appendChild(el('span','mk ' + (ok?'y':'n'), ok ? '✓' : '✗'));
+        var concept = cs[a[0]] ? cs[a[0]].name : '';
+        var txt = el('span','ans', (a[3] === '' || a[3] == null ? '(blank)' : String(a[3])) + (concept ? ' · ' + concept : ''));
+        li.appendChild(txt);
+        li.appendChild(el('span','t', a[4] ? new Date(a[4]).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'}) : ''));
+        list.appendChild(li);
+      });
+      var det = el('details');
+      if (open) det.open = true;
+      det.appendChild(el('summary', null, 'Attempts · ' + attempts.length));
+      det.appendChild(list);
+      box.appendChild(det);
+    }
+    return box;
+  }
+
+  function render(rows){
+    app.replaceChildren();
+    var byStudent = {};
+    rows.forEach(function(r){ (byStudent[r.student] = byStudent[r.student] || []).push(r); });
+    var known = STUDENTS.slice();
+    Object.keys(byStudent).forEach(function(code){
+      if (!known.some(function(s){ return s.code === code; })) known.push({ code: code, name: code, label: '' });
+    });
+    var shown = 0;
+    known.forEach(function(st){
+      var list = (byStudent[st.code] || []).slice().sort(function(a,b){
+        return new Date(b.last_activity || b.created_at) - new Date(a.last_activity || a.created_at);
+      });
+      if (!list.length){
+        var c = el('div','card');
+        c.appendChild(el('h2', null, st.name));
+        c.appendChild(el('div','seen', (st.label ? st.label + ' · ' : '') + 'no sessions yet'));
+        app.appendChild(c);
+        return;
+      }
+      shown += list.length;
+      app.appendChild(sessionBlock(list[0], st, true));
+      if (list.length > 1){
+        var more = el('div','card old');
+        more.appendChild(el('h3', null, st.name + ' · earlier sessions'));
+        list.slice(1).forEach(function(r){
+          var d = el('details');
+          d.appendChild(el('summary', null, stamp(r.started_at || r.created_at) + ' · ' + (r.total_right|0) + ' right / ' + (r.total_wrong|0) + ' wrong'));
+          var inner = sessionBlock(r, st, false);
+          inner.className = '';
+          d.appendChild(inner);
+          more.appendChild(d);
+        });
+        app.appendChild(more);
+      }
+    });
+    if (!shown){
+      var e = el('div','empty','No sessions have come in yet. Open a practice page, answer a question, then refresh this page.');
+      app.appendChild(e);
+    }
+    statusEl.textContent = shown + (shown === 1 ? ' session' : ' sessions') + ' · updated ' + new Date().toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});
+  }
+
+  function login(msg){
+    app.replaceChildren();
+    bar.hidden = true;
+    var box = el('div','login');
+    box.appendChild(el('h2', null, 'Access code'));
+    box.appendChild(el('p', null, 'Enter the code that was set up for this board. It is kept on this device after the first time.'));
+    var inp = document.createElement('input');
+    inp.type = 'password'; inp.autocomplete = 'current-password'; inp.placeholder = 'Access code';
+    inp.setAttribute('aria-label','Access code');
+    var btn = el('button', null, 'Open the board');
+    var err = el('div','err', msg || '');
+    function go(){
+      var v = inp.value.trim();
+      if (!v) return;
+      btn.disabled = true; err.textContent = '';
+      load(v).then(function(){ localStorage.setItem(TOKEN_KEY, v); }).catch(function(e){
+        btn.disabled = false;
+        err.textContent = /code|token|access/i.test(String(e.message)) ? 'That code was not accepted.' : 'Could not reach the results store. Check the connection and try again.';
+      });
+    }
+    btn.addEventListener('click', go);
+    inp.addEventListener('keydown', function(e){ if (e.key === 'Enter') go(); });
+    box.appendChild(inp); box.appendChild(btn); box.appendChild(err);
+    box.appendChild(el('div','foot','This page can only read rows with a valid code.'));
+    app.appendChild(box);
+    setTimeout(function(){ inp.focus(); }, 60);
+  }
+
+  function load(token){
+    return fetch(DB.url + '/rest/v1/rpc/progress_dashboard', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: DB.key, Authorization: 'Bearer ' + DB.key },
+      body: JSON.stringify({ p_token: token })
+    }).then(function(r){
+      if (!r.ok) return r.text().then(function(t){ throw new Error(t || ('HTTP ' + r.status)); });
+      return r.json();
+    }).then(function(rows){
+      if (!Array.isArray(rows)) throw new Error('unexpected response');
+      bar.hidden = false;
+      render(rows);
+      return rows;
+    });
+  }
+
+  document.getElementById('refresh').addEventListener('click', function(){
+    var t = localStorage.getItem(TOKEN_KEY);
+    if (!t) return login();
+    statusEl.textContent = 'refreshing…';
+    load(t).catch(function(e){
+      if (/code|token|access/i.test(String(e.message))) { localStorage.removeItem(TOKEN_KEY); login('The saved code stopped working.'); }
+      else statusEl.textContent = 'could not refresh';
+    });
+  });
+  document.getElementById('forget').addEventListener('click', function(){
+    localStorage.removeItem(TOKEN_KEY); login('Locked. Enter the code again.');
+  });
+
+  var saved = localStorage.getItem(TOKEN_KEY);
+  if (saved) load(saved).catch(function(e){
+    if (/code|token|access/i.test(String(e.message))) { localStorage.removeItem(TOKEN_KEY); login('The saved code stopped working.'); }
+    else login('Could not reach the results store.');
+  });
+  else login();
+})();
+</script>
+</body>
+</html>

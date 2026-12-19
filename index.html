@@ -121,7 +121,7 @@ input[type=password],input[type=text]{width:100%;font:inherit;padding:12px;borde
 
     var right = row.total_right|0, wrong = row.total_wrong|0;
     var attempts = Array.isArray(row.attempts) ? row.attempts : [];
-    var qs = new Set(); attempts.forEach(function(a){ if (a && a[1] != null) qs.add(String(a[1])); });
+    var qs = new Set(); attempts.forEach(function(a){ if (a) qs.add(String(a[0]) + ':' + String(a[1])); });
     var grid = el('div', 'grid');
     [[String(qs.size),'answered'],[String(right),'right'],[String(wrong),'wrong'],[pct(right,wrong),'accuracy']].forEach(function(p){
       var m = el('div','metric'); m.appendChild(el('b', null, p[0])); m.appendChild(el('span', null, p[1])); grid.appendChild(m);

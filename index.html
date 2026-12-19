@@ -115,6 +115,12 @@ input[type=password],input[type=text]{width:100%;font:inherit;padding:12px;borde
     left.appendChild(el('h2', null, student.name));
     var meta = el('div', 'seen', (student.label || '') + ' · session ' + stamp(row.started_at || row.created_at));
     left.appendChild(meta);
+    if (row.student_name){
+      var typed = el('div', 'seen');
+      typed.appendChild(el('b', null, 'Started as: '));
+      typed.appendChild(document.createTextNode('"' + row.student_name + '"'));
+      left.appendChild(typed);
+    }
     head.appendChild(left);
     head.appendChild(el('span', 'tag', 'seen ' + ago(row.last_activity)));
     box.appendChild(head);
